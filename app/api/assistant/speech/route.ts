@@ -26,12 +26,20 @@ function asWav(chunks: Buffer[], length: number) {
   header.writeUInt16LE(16, 34);
   header.write("data", 36);
   header.writeUInt32LE(length, 40);
-  return new Uint8Array(Buffer.concat([header, ...chunks], 44 + length));
+  const audio = new ArrayBuffer(44 + length);
+  const view = new Uint8Array(audio);
+  view.set(header);
+  let offset = 44;
+  for (const chunk of chunks) {
+    view.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return audio;
 }
 
 function synthesizeReply(client: OpenAI, userId: string, text: string, signal: AbortSignal) {
   signal.throwIfAborted();
-  return new Promise<Uint8Array>((resolve, reject) => {
+  return new Promise<ArrayBuffer>((resolve, reject) => {
     const rt = new OpenAIRealtimeWS({
       model: speechModel,
       options: { headers: { "OpenAI-Safety-Identifier": createHash("sha256").update(userId).digest("hex") } },
